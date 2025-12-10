@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agendamento - Dra. Viviane Malheiros</title>
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .schedule-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            background: white;
+        }
+
+        .schedule-table th {
+            background: #667eea;
+            color: white;
+            padding: 15px;
+            text-align: center;
+            font-weight: 600;
+            border: 1px solid #ddd;
+        }
+
+        .schedule-table td {
+            padding: 10px;
+            border: 1px solid #ddd;
+            text-align: center;
+            position: relative;
+            min-height: 50px;
+        }
+
+        .schedule-table td.closed {
+            background: #f5f5f5;
+            color: #999;
+        }
+
+        .time-slot {
+            padding: 8px;
+            margin: 2px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+            min-height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .time-slot.available {
+            background: #e8f5e9;
+            color: #2e7d32;
+            border: 2px solid #4caf50;
+        }
+
+        .time-slot.available:hover {
+            background: #4caf50;
+            color: white;
+            transform: scale(1.05);
+        }
+
+        .time-slot.booked {
+            background: #fff3e0;
+            color: #e65100;
+            border: 2px solid #ff9800;
+            cursor: pointer;
+        }
+
+        .time-slot.booked:hover {
+            background: #ff9800;
+            color: white;
+        }
+
+        .time-slot.closed {
+            background: #f5f5f5;
+            color: #999;
+            cursor: not-allowed;
+        }
+
+        .patient-name {
+            font-weight: 600;
+            font-size: 0.9em;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            animation: fadeIn 0.3s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal-content {
+            background: white;
+            margin: 10% auto;
+            padding: 30px;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            animation: slideDown 0.3s;
+        }
+
+        @keyframes slideDown {
+            from {
+                transform: translateY(-50px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-header h2 {
+            color: #667eea;
+        }
+
+        .close {
+            color: #aaa;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .close:hover {
+            color: #000;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-danger {
+            background: #f44336;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #d32f2f;
+        }
+
+        .btn-secondary {
+            background: #757575;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #616161;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+
+        .info-box {
+            background: #e3f2fd;
+            border-left: 4px solid #2196f3;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+        }
+
+        .info-box p {
+            margin: 5px 0;
+            color: #1565c0;
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 25px;
+            background: #4caf50;
+            color: white;
+            border-radius: 8px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            z-index: 2000;
+            animation: slideIn 0.3s;
+            display: none;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .notification.error {
+            background: #f44336;
+        }
+
+        @media (max-width: 768px) {
+            .schedule-table {
+                font-size: 0.8em;
+            }
+
+            .schedule-table th,
+            .schedule-table td {
+                padding: 5px;
+            }
+
+            .time-slot {
+                padding: 5px;
+                font-size: 0.85em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📅 Agendamento de Consultas</h1>
+            <p>Psicóloga e Neuropsicóloga Viviane Malheiros</p>
+        </div>
+
+        <div class="content">
+            <div class="info-box">
+                <p><strong>Horários de Funcionamento:</strong></p>
+                <p>Segunda a Sexta: 8h às 20h</p>
+                <p>Sábado: 8h às 14h</p>
+                <p>Domingo: Fechado</p>
+            </div>
+
+            <table class="schedule-table">
+                <thead>
+                    <tr>
+                        <th>Horário</th>
+                        <th>Segunda</th>
+                        <th>Terça</th>
+                        <th>Quarta</th>
+                        <th>Quinta</th>
+                        <th>Sexta</th>
+                        <th>Sábado</th>
+                        <th>Domingo</th>
+                    </tr>
+                </thead>
+                <tbody id="scheduleBody">
+                    <!-- Horários serão gerados dinamicamente -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Modal para agendamento/edição -->
+    <div id="appointmentModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">Agendar Consulta</h2>
+                <span class="close" onclick="closeModal()">&times;</span>
+            </div>
+            <form id="appointmentForm">
+                <div class="form-group">
+                    <label for="patientName">Nome do Paciente:</label>
+                    <input type="text" id="patientName" required placeholder="Digite o nome completo">
+                </div>
+                <div class="form-group">
+                    <label for="appointmentDate">Data:</label>
+                    <input type="text" id="appointmentDate" readonly>
+                </div>
+                <div class="form-group">
+                    <label for="appointmentTime">Horário:</label>
+                    <input type="text" id="appointmentTime" readonly>
+                </div>
+                <div class="btn-group">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+                    <button type="submit" class="btn btn-primary" id="submitBtn">Agendar</button>
+                    <button type="button" class="btn btn-danger" id="deleteBtn" onclick="deleteAppointment()" style="display: none;">Cancelar Agendamento</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="notification" class="notification"></div>
+
+    <script>
+        // Inicializar EmailJS (você precisará criar uma conta gratuita em emailjs.com)
+        // Substitua 'YOUR_SERVICE_ID', 'YOUR_TEMPLATE_ID' e 'YOUR_PUBLIC_KEY' pelos seus valores
+        emailjs.init("YOUR_PUBLIC_KEY");
+
+        // Armazenamento local dos agendamentos
+        let appointments = JSON.parse(localStorage.getItem('appointments')) || {};
+        let currentSlot = null;
+
+        // Gerar horários
+        const timeSlots = [];
+        for (let hour = 8; hour <= 20; hour++) {
+            timeSlots.push(`${hour.toString().padStart(2, '0')}:00`);
+        }
+
+        // Dias da semana
+        const days = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+        const dayKeys = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+
+        // Criar tabela
+        function createScheduleTable() {
+            const tbody = document.getElementById('scheduleBody');
+            tbody.innerHTML = '';
+
+            timeSlots.forEach(time => {
+                const row = document.createElement('tr');
+                const timeCell = document.createElement('td');
+                timeCell.textContent = time;
+                timeCell.style.fontWeight = 'bold';
+                timeCell.style.background = '#f5f5f5';
+                row.appendChild(timeCell);
+
+                dayKeys.forEach((dayKey, dayIndex) => {
+                    const cell = document.createElement('td');
+                    const slot = document.createElement('div');
+                    slot.className = 'time-slot';
+
+                    // Verificar se é domingo (fechado)
+                    if (dayIndex === 6) {
+                        slot.className += ' closed';
+                        slot.textContent = 'Fechado';
+                    }
+                    // Verificar se é sábado e horário após 14h
+                    else if (dayIndex === 5 && parseInt(time.split(':')[0]) >= 14) {
+                        slot.className += ' closed';
+                        slot.textContent = 'Fechado';
+                    }
+                    // Verificar se há agendamento
+                    else {
+                        const slotKey = `${dayKey}_${time}`;
+                        const appointment = appointments[slotKey];
+
+                        if (appointment) {
+                            slot.className += ' booked';
+                            slot.innerHTML = `<div class="patient-name">${appointment.name}</div>`;
+                        } else {
+                            slot.className += ' available';
+                            slot.textContent = 'Disponível';
+                        }
+
+                        slot.onclick = () => handleSlotClick(dayKey, dayIndex, time, appointment);
+                    }
+
+                    cell.appendChild(slot);
+                    row.appendChild(cell);
+                });
+
+                tbody.appendChild(row);
+            });
+        }
+
+        // Manipular clique no slot
+        function handleSlotClick(dayKey, dayIndex, time, appointment) {
+            currentSlot = { dayKey, dayIndex, time, appointment };
+            const modal = document.getElementById('appointmentModal');
+            const form = document.getElementById('appointmentForm');
+            const modalTitle = document.getElementById('modalTitle');
+            const patientNameInput = document.getElementById('patientName');
+            const dateInput = document.getElementById('appointmentDate');
+            const timeInput = document.getElementById('appointmentTime');
+            const submitBtn = document.getElementById('submitBtn');
+            const deleteBtn = document.getElementById('deleteBtn');
+
+            dateInput.value = days[dayIndex];
+            timeInput.value = time;
+
+            if (appointment) {
+                // Editar agendamento existente
+                modalTitle.textContent = 'Editar Agendamento';
+                patientNameInput.value = appointment.name;
+                submitBtn.textContent = 'Salvar Alterações';
+                deleteBtn.style.display = 'inline-block';
+            } else {
+                // Novo agendamento
+                modalTitle.textContent = 'Agendar Consulta';
+                patientNameInput.value = '';
+                submitBtn.textContent = 'Agendar';
+                deleteBtn.style.display = 'none';
+            }
+
+            modal.style.display = 'block';
+        }
+
+        // Fechar modal
+        function closeModal() {
+            document.getElementById('appointmentModal').style.display = 'none';
+            currentSlot = null;
+        }
+
+        // Salvar agendamento
+        document.getElementById('appointmentForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const patientName = document.getElementById('patientName').value.trim();
+            if (!patientName) {
+                showNotification('Por favor, digite o nome do paciente.', 'error');
+                return;
+            }
+
+            const slotKey = `${currentSlot.dayKey}_${currentSlot.time}`;
+            const isNewAppointment = !appointments[slotKey];
+            
+            appointments[slotKey] = {
+                name: patientName,
+                day: days[currentSlot.dayIndex],
+                time: currentSlot.time,
+                date: new Date().toISOString()
+            };
+
+            localStorage.setItem('appointments', JSON.stringify(appointments));
+            
+            createScheduleTable();
+            closeModal();
+
+            // Enviar email de notificação
+            if (isNewAppointment) {
+                sendEmailNotification(patientName, days[currentSlot.dayIndex], currentSlot.time);
+            } else {
+                showNotification('Agendamento atualizado com sucesso!');
+            }
+        });
+
+        // Deletar agendamento
+        function deleteAppointment() {
+            if (!confirm('Tem certeza que deseja cancelar este agendamento?')) {
+                return;
+            }
+
+            const slotKey = `${currentSlot.dayKey}_${currentSlot.time}`;
+            delete appointments[slotKey];
+            localStorage.setItem('appointments', JSON.stringify(appointments));
+            
+            createScheduleTable();
+            closeModal();
+            showNotification('Agendamento cancelado com sucesso!');
+        }
+
+        // Enviar notificação por email
+        function sendEmailNotification(patientName, day, time) {
+            // Configuração do EmailJS
+            // IMPORTANTE: Você precisa:
+            // 1. Criar uma conta gratuita em https://www.emailjs.com/
+            // 2. Criar um serviço de email (Gmail, Outlook, etc.)
+            // 3. Criar um template de email
+            // 4. Substituir os valores abaixo pelos seus
+
+            const templateParams = {
+                to_email: 'psi.vlmalheiros@gmail.com',
+                patient_name: patientName,
+                appointment_day: day,
+                appointment_time: time,
+                message: `Novo agendamento: ${patientName} agendou uma consulta para ${day} às ${time}`
+            };
+
+            // Descomente e configure quando tiver o EmailJS configurado
+            /*
+            emailjs.send('YOUR_SERVICE_ID', 'YOUR_TEMPLATE_ID', templateParams)
+                .then(function(response) {
+                    console.log('Email enviado com sucesso!', response.status, response.text);
+                    showNotification('Agendamento realizado e notificação enviada!');
+                }, function(error) {
+                    console.log('Erro ao enviar email:', error);
+                    showNotification('Agendamento realizado, mas houve erro ao enviar notificação.', 'error');
+                });
+            */
+
+            // Por enquanto, apenas mostra notificação local
+            showNotification(`Agendamento realizado! Notificação será enviada para psi.vlmalheiros@gmail.com`);
+        }
+
+        // Mostrar notificação
+        function showNotification(message, type = 'success') {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.className = `notification ${type}`;
+            notification.style.display = 'block';
+
+            setTimeout(() => {
+                notification.style.display = 'none';
+            }, 4000);
+        }
+
+        // Fechar modal ao clicar fora
+        window.onclick = function(event) {
+            const modal = document.getElementById('appointmentModal');
+            if (event.target === modal) {
+                closeModal();
+            }
+        }
+
+        // Inicializar
+        createScheduleTable();
+    </script>
+</body>
+</html>
